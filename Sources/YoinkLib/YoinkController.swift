@@ -190,7 +190,7 @@ public class YoinkController: NSObject, NSTextFieldDelegate {
         let fallback = defaultIcon
         // GCD, not a detached Task: fetchWindows blocks its thread on
         // subprocesses, which would starve the Swift concurrency pool.
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let (ws, wins, focusedId, screenIndex) = Aerospace.fetchWindows(
                 iconCache: icons, defaultIcon: fallback)
             Task { @MainActor [weak self] in
@@ -304,9 +304,9 @@ public class YoinkController: NSObject, NSTextFieldDelegate {
         stackGeneration += 1
         pendingMoves += 1
         startPollTimerIfNeeded()
-        hide(restoreFocus: !focus) {
+        hide(restoreFocus: !focus) { [weak self] in
             // Run aerospace commands off the main thread (they shell out synchronously)
-            DispatchQueue.global(qos: .userInitiated).async {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 Aerospace.yoink(windowId, to: ws, focus: focus)
                 Task { @MainActor [weak self] in self?.pendingMoves -= 1 }
                 if !focus, let restoreId {
@@ -352,7 +352,7 @@ public class YoinkController: NSObject, NSTextFieldDelegate {
         guard !isPolling, pendingMoves == 0 else { return }
         isPolling = true
         let generation = stackGeneration
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             let locationMap = Aerospace.listAllWindowLocations().map { locations in
                 Dictionary(locations.map { ($0.windowId, $0.workspace) },
                            uniquingKeysWith: { first, _ in first })
